@@ -108,3 +108,14 @@ def test_space_before_colon():  # "Dynamic Error Remediation : A Case Study" in 
 def test_question_mark_colon():
     assert _title_matches("How to Design a Program Repair Bot? Insights from the Repairnator Project",
                           "How to design a program repair bot?: insights from the repairnator project")
+
+
+def test_unicode_hyphen_matches_ascii_hyphen():  # known-positive: Wiley titles carry U+2010
+    bib = "The long-term growth rate of evolving software: Empirical results and implications"
+    doi = "The long‐term growth rate of evolving software: Empirical results and implications"
+    assert _title_matches(doi, bib)
+    assert _title_matches("a non‑breaking hyphen", "a non-breaking hyphen")
+
+
+def test_unicode_hyphen_is_a_hyphen():  # boundary: "long‐term" is "long-term", not "longterm"
+    assert _normalize_title("long‐term") == _normalize_title("long-term") != _normalize_title("longterm")

@@ -108,3 +108,20 @@ def test_url_field_wrong_page():  # known-negative: the url field is checked, no
 def test_no_url_anywhere():  # boundary: neither url nor howpublished
     r = check_entry(_misc(howpublished="London Review of Books"))
     assert [f.rule for f in r.findings] == ["no-url"]
+
+
+BERCIU = {"title": "Dataset for \"A long-term exploratory study\"", "author": [{"family": "Berciu"}],
+          "issued": {"date-parts": [[2026]]}}
+
+
+def test_misc_with_doi_is_checked_by_doi(monkeypatch):  # known-positive: was no-url
+    monkeypatch.setattr(m, "_doi_metadata", lambda d: BERCIU)
+    r = check_entry(_misc(title="Dataset for ``A long-term exploratory study''", author="Berciu, Liviu",
+                          year="2026", doi="10.6084/m9.figshare.26999296.v1"))
+    assert (r.url, r.findings) == ("https://doi.org/10.6084/m9.figshare.26999296.v1", [])
+
+
+def test_misc_with_doi_of_another_work(monkeypatch):  # known-negative: the DOI record must agree
+    monkeypatch.setattr(m, "_doi_metadata", lambda d: BERCIU)
+    r = check_entry(_misc(author="Berciu, Liviu", year="2026", doi="10.6084/m9.figshare.26999296.v1"))
+    assert [f.rule for f in r.findings] == ["doi-mismatch", "no-url"]

@@ -56,6 +56,8 @@ _SECTION_NUMBER = re.compile(r"^\s*[IVXLCDM]+\s*\.\s*(?:—|–|--)\s*")
 
 def _normalize_title(title):
     title = _SECTION_NUMBER.sub("", _query_text(title))
+    # U+2010 and U+2011 are the hyphen of "long-term" in some publishers' records (Wiley).
+    title = title.replace("\u2010", "-").replace("\u2011", "-")
     # Brackets, dashes and "&" are typography: "(NIER track)" is ": NIER track" elsewhere.
     title = re.sub(r"[()\[\]–—]", " ", title).replace("&", " and ")
     normalized = _strip_diacritics(
@@ -73,8 +75,6 @@ def _normalize_title(title):
         .replace("{", "")
         .replace("}", "")
         .replace(" ", " ")
-        .replace("‐", "")
-        .replace("‑", "")
         .replace("·", "-")
         .replace(" - ", "-")
         .replace("-", " ")
@@ -753,7 +753,7 @@ def check_entry(entry):
         result.add(entry, "no-title", "the entry has no title to look up")
         return result
 
-    # misc entries without eprint are web references or arXiv preprints
+    # misc entries without eprint are web references, arXiv preprints, or works with a DOI (datasets)
     if entry.get("eprint") is None and entry.get("ENTRYTYPE") == "misc":
         arxiv_id = _detect_arxiv_id(entry)
         if arxiv_id:
@@ -772,8 +772,14 @@ def check_entry(entry):
             return result
 
         result = Result("misc", title)
+        # A DOI record names the work (a dataset, a report): it is checked as for a paper.
+        doi_url = _confirmed_by_doi(entry, title)
+        if doi_url:
+            result.url = doi_url
+            return result
         url = _extract_url(entry.get("howpublished", "")) or _extract_url(entry.get("url", ""))
         if not url:
+            _check_doi(entry, result)
             result.add(entry, "no-url", "web reference without a URL in url or howpublished, cannot be checked")
             return result
         try:
